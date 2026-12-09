@@ -74,6 +74,15 @@ function example(){
   return [w, w];
 }
 
+/* climbs.json is optional: any failure resolves null and the section stays hidden */
+async function loadClimbs(fetchImpl = fetch){
+  try{
+    const r = await fetchImpl("climbs.json");
+    if(!r.ok) return null;
+    return await r.json();
+  }catch(e){ return null; }
+}
+
 /* ---------- render ---------- */
 const $ = id => document.getElementById(id);
 function el(tag, attrs, text){ const e = document.createElement(tag); for(const k in attrs||{}) e.setAttribute(k, attrs[k]); if(text!=null) e.textContent = text; return e; }
@@ -143,8 +152,38 @@ function render(series, isExample){
     box.append(row);
   });
 
+  CLIMB_CTX = {classById: Object.fromEntries(ZONES.map((z, i) => [z.id, now[i].c])), nameById: Object.fromEntries(ZONES.map(z => [z.id, z.name])), locId: LOC.id};
+  paintClimbs();
+
   chart(w0, nowS);
   $("updated").textContent = (isExample ? "Example data · " : "Updated ") + fmtClock.format(new Date());
+}
+
+/* ---------- climbs ---------- */
+let CLIMBS = null, CLIMB_CTX = null;
+function renderClimbs(rows){
+  const sec = $("climbs-section"), box = $("climbs");
+  box.textContent = "";
+  sec.hidden = rows.length === 0;
+  rows.forEach(r => {
+    const row = el("div",{class:"climb"+(r.greyed ? " greyed" : "")});
+    const head = el("div"), title = el("h3"), a = el("a",{href:r.href, target:"_blank", rel:"noopener"}, r.name);
+    title.append(a);
+    if(r.unchecked) title.append(document.createTextNode(" "), el("span",{class:"small muted unchecked"}, "unchecked"));
+    head.append(title, el("p",{class:"small muted"}, [r.zoneName, r.lengthKm + " km", "avg " + r.avgPct + "%", "steepest " + r.maxPct + "%"].join(" · ")));
+    if(r.reason){
+      head.append(el("p",{class:"small"}, "Normally " + VERDICT_LABEL[r.base] + ": " + r.reason + "."));
+    }
+    if(r.note) head.append(el("p",{class:"small muted"}, r.note));
+    const pill = el("span",{class:"pill","data-v":r.greyed ? "grey" : r.verdict}, VERDICT_LABEL[r.verdict] + (r.verdict !== r.base ? " today" : ""));
+    row.append(head, pill);
+    box.append(row);
+  });
+}
+function paintClimbs(){
+  const ctx = CLIMB_CTX;
+  const entries = ctx && CLIMBS && CLIMBS.areas && CLIMBS.areas[ctx.locId];
+  renderClimbs(climbRows(Array.isArray(entries) ? entries : [], ctx ? ctx.classById : {}, ctx ? ctx.nameById : {}));
 }
 
 function chart(w, nowS){
@@ -199,6 +238,7 @@ async function show(loc){
   $("updated").textContent = "Loading weather…"; $("answer").textContent = "Checking the ground…";
   $("verdict").dataset.c = ""; $("why").textContent = ""; $("facts").textContent = "";
   $("zones").textContent = ""; $("chart").textContent = "";
+  CLIMB_CTX = null; paintClimbs(); /* drop the previous area's rows until this area's weather is in */
   const my = ++reqId;
   try{
     const data = await load(loc.points);
@@ -214,3 +254,4 @@ async function show(loc){
 
 buildPicker();
 show(initialLoc());
+loadClimbs().then(d => { CLIMBS = d; paintClimbs(); });
