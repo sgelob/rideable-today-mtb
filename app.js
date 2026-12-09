@@ -3,11 +3,13 @@
    pt = index into the location's points; half = hours for half the water to drain; ke = how much evaporation reaches the soil.
    Turin Hills is the default. The other areas use rougher guesses: soil type and exposure only. */
 const LOCATIONS = [
-  {id:"turin", group:"Hills", name:"Turin Hills", sub:"Superga, Pino, Maddalena, Moncalieri",
-    points:[{lat:45.081,lon:7.767,elev:550},{lat:45.036,lon:7.722,elev:450}],
+  {id:"turin", group:"Hills", name:"Turin Hills", sub:"Superga, Rivodora, Cordova, Pino, Maddalena, Moncalieri",
+    points:[{lat:45.081,lon:7.767,elev:550},{lat:45.036,lon:7.722,elev:450},{lat:45.089,lon:7.800,elev:350}],
     zones:[
       {name:"Superga north side", trails:"San Mauro, trail 29, Bob", pt:0, half:110, ke:0.4, note:"north-facing, shaded"},
       {name:"Superga from Sassi", trails:"trails 26, 28, 600", pt:0, half:85, ke:0.6, note:"west-facing woods"},
+      {name:"Rivodora valley", trails:"Anello di Rivodora, trail 58", pt:2, half:115, ke:0.4, note:"deep wooded valley, damp floor"},
+      {name:"Cordova", trails:"around Strada Cordova, Baldissero side", pt:2, half:90, ke:0.6, note:"north-east slopes, woods and fields"},
       {name:"Pino and Eremo ridge", trails:"trails 31, 32", pt:1, half:60, ke:0.8, note:"ridge line, drains well"},
       {name:"Maddalena towards Turin", trails:"trails 10, 12, 14, 16", pt:1, half:90, ke:0.6, note:"north-west woods"},
       {name:"Moncalieri and Pecetto side", trails:"south slopes", pt:1, half:55, ke:1.0, note:"south-facing, sunny"}
