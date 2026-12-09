@@ -103,3 +103,36 @@ test("elevations with no points makes no calls", async () => {
   const out = await elevations([], { fetchImpl: async () => { throw new Error("no"); }, sleep: async () => {} });
   assert.deepEqual(out, []);
 });
+
+// A fetch stub that never answers on its own: it rejects only when the signal aborts.
+const hangUntilAborted = (url, opts) => new Promise((_, reject) => {
+  opts.signal.addEventListener("abort", () => reject(opts.signal.reason));
+});
+
+test("overpass passes a timeout signal and retries a request that times out", async () => {
+  let n = 0;
+  const fetchImpl = async (url, opts) => {
+    assert.ok(opts.signal instanceof AbortSignal);
+    return ++n === 1 ? hangUntilAborted(url, opts) : res(200, { elements: [2] });
+  };
+  const out = await overpass("q", { fetchImpl, sleep: async () => {}, timeoutMs: 20 });
+  assert.deepEqual(out, { elements: [2] });
+  assert.equal(n, 2);
+});
+
+test("overpass retries a 200 JSON answer whose remark reports a runtime error", async () => {
+  let n = 0;
+  const fetchImpl = async () => (++n === 1
+    ? res(200, { elements: [], remark: "runtime error: Query timed out in \"recurse\" at line 3 after 181 seconds." })
+    : res(200, { elements: [3], remark: "fine" }));
+  const out = await overpass("q", { fetchImpl, sleep: async () => {} });
+  assert.deepEqual(out, { elements: [3], remark: "fine" });
+  assert.equal(n, 2);
+});
+
+test("elevations passes a timeout signal and fails when the request times out", async () => {
+  await assert.rejects(
+    elevations([[45, 7]], { fetchImpl: hangUntilAborted, sleep: async () => {}, timeoutMs: 20 }),
+    (err) => err.name === "TimeoutError",
+  );
+});

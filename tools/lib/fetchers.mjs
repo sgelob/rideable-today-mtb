@@ -12,16 +12,21 @@ const ELEVATION_URL = "https://api.opentopodata.org/v1/eudem25m";
 const ELEVATION_BATCH = 100;
 const ELEVATION_GAP_MS = 1100;
 const BACKOFF_MS = [5000, 10000, 20000];
+const OVERPASS_TIMEOUT_MS = 180000;
+const ELEVATION_TIMEOUT_MS = 60000;
 
 export const realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Overpass servers at capacity answer with HTML/plain-text pages (often 429/502/504),
-// so any non-JSON, non-2xx or thrown response is retried on the next server.
+// so any non-JSON, non-2xx or thrown response is retried on the next server. So are
+// requests that time out, and 200 answers whose `remark` reports a runtime error
+// (Overpass then returns partial or empty `elements`).
 export async function overpass(query, {
   servers = DEFAULT_SERVERS,
   tries = 4,
   fetchImpl = fetch,
   sleep = realSleep,
+  timeoutMs = OVERPASS_TIMEOUT_MS,
 } = {}) {
   const failures = [];
   for (let attempt = 0; attempt < tries; attempt++) {
@@ -34,14 +39,20 @@ export async function overpass(query, {
           "User-Agent": USER_AGENT,
         },
         body: "data=" + encodeURIComponent(query),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       const text = await response.text();
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      let json;
       try {
-        return JSON.parse(text);
+        json = JSON.parse(text);
       } catch {
         throw new Error("response was not JSON");
       }
+      if (typeof json?.remark === "string" && json.remark.includes("runtime error")) {
+        throw new Error(json.remark);
+      }
+      return json;
     } catch (err) {
       failures.push(`${server}: ${err.message}`);
     }
@@ -55,13 +66,20 @@ export async function overpass(query, {
 }
 
 // points: [[lat, lon], ...] -> (number|null)[] in the same order. null stays null.
-export async function elevations(points, { fetchImpl = fetch, sleep = realSleep } = {}) {
+export async function elevations(points, {
+  fetchImpl = fetch,
+  sleep = realSleep,
+  timeoutMs = ELEVATION_TIMEOUT_MS,
+} = {}) {
   const out = [];
   for (let i = 0; i < points.length; i += ELEVATION_BATCH) {
     if (i > 0) await sleep(ELEVATION_GAP_MS);
     const batch = points.slice(i, i + ELEVATION_BATCH);
     const url = `${ELEVATION_URL}?locations=${batch.map(([lat, lon]) => `${lat},${lon}`).join("|")}`;
-    const response = await fetchImpl(url, { headers: { "User-Agent": USER_AGENT } });
+    const response = await fetchImpl(url, {
+      headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     let body;
     try {
       body = await response.json();
