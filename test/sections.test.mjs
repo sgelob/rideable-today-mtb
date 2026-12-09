@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  haversine, chainRoute, resample, findClimbs, steepest100, steepestWindow, overlapRatio,
+  haversine, chainRoute, resample, findClimbs, steepest100, steepestWindow, smoothProfile, overlapRatio,
 } from "../tools/lib/sections.mjs";
 
 const M_PER_DEG_LAT = 111195; // metres per degree of latitude (sphere, R = 6371 km)
@@ -107,6 +107,22 @@ test("steepestWindow: reports where the steepest 100 m lies", () => {
 test("steepestWindow: a climb under 100 m is one window over its length", () => {
   const p = prof([0, 5, 10]);
   assert.deepEqual(steepestWindow(p, 0, 2), { pct: 20, from: 0, to: 50 });
+});
+
+test("smoothProfile: a single 10 m spike in a flat profile drops to at most 3.4 m", () => {
+  const p = prof([0, 0, 0, 10, 0, 0, 0]);
+  const s = smoothProfile(p);
+  assert.ok(Math.max(...s.map((x) => x.ele)) <= 3.4);
+  assert.deepEqual(s.map((x) => x.d), p.map((x) => x.d));
+  assert.equal(p[3].ele, 10); // input untouched
+});
+
+test("smoothProfile: a constant slope is unchanged in the interior; ends average what exists", () => {
+  const p = prof([0, 2.5, 5, 7.5, 10]);
+  const s = smoothProfile(p).map((x) => x.ele);
+  assert.deepEqual(s.slice(1, -1), [2.5, 5, 7.5]);
+  assert.equal(s[0], 1.25);
+  assert.equal(s[4], 8.75);
 });
 
 test("overlapRatio: identical line is 1, parallel line 100 m away is 0", () => {

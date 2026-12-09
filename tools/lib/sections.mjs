@@ -100,6 +100,21 @@ export function findClimbs(profile, { minGain = 60, dip = 10 } = {}) {
   return climbs;
 }
 
+// Centred moving average of elevations over k samples (k odd). Endpoints
+// average the neighbours that exist. Damps single-sample DEM noise.
+export function smoothProfile(profile, k = 3) {
+  const h = Math.floor(k / 2);
+  return profile.map((s, i) => {
+    let sum = 0;
+    let n = 0;
+    for (let j = Math.max(0, i - h); j <= Math.min(profile.length - 1, i + h); j++) {
+      sum += profile[j].ele;
+      n++;
+    }
+    return { ...s, ele: sum / n };
+  });
+}
+
 function eleAt(profile, from, to, d) {
   for (let i = from + 1; i <= to; i++) {
     if (profile[i].d >= d) {

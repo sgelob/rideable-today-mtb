@@ -4,7 +4,7 @@
 // Usage: node tools/draft-climbs.mjs <areaId>
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { chainRoute, resample, findClimbs } from "./lib/sections.mjs";
+import { chainRoute, resample, findClimbs, smoothProfile } from "./lib/sections.mjs";
 import { overpass, elevations, ELEVATION_SOURCE } from "./lib/fetchers.mjs";
 import { mergeClimbs, draftHash } from "./lib/merge.mjs";
 import { areaBbox, inBbox, routeQuery, reverseProfile, measureClimb, groupClimbs, assignIds } from "./lib/draft.mjs";
@@ -12,6 +12,7 @@ import { areaBbox, inBbox, routeQuery, reverseProfile, measureClimb, groupClimbs
 const { LOCATIONS } = createRequire(import.meta.url)("../locations.js");
 const FILE = new URL("../climbs.json", import.meta.url);
 const MAX_SAMPLES = 40000;
+const MIN_GAIN_M = 100;
 const KEY_ORDER = [
   "id", "name", "zone", "length_m", "gain_m", "avg_pct", "max100_pct", "uphill_scale",
   "osm", "source", "draft_hash", "note", "match",
@@ -24,6 +25,16 @@ function ordered(entry) {
   for (const k of KEY_ORDER) if (k in entry) out[k] = entry[k];
   for (const k of Object.keys(entry)) if (!(k in out)) out[k] = entry[k];
   return out;
+}
+
+// Top level pretty-printed, one climb per line, so diffs stay one line per climb.
+function formatFile(data) {
+  const areas = Object.entries(data.areas).map(([id, list]) =>
+    `    ${JSON.stringify(id)}: [` +
+    (list.length ? "\n" + list.map((e) => `      ${JSON.stringify(e)}`).join(",\n") + "\n    ]" : "]"));
+  const head = Object.entries(data).filter(([k]) => k !== "areas")
+    .map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`);
+  return ["{", ...head, '  "areas": {', areas.join(",\n"), "  }", "}"].join("\n") + "\n";
 }
 
 function today() {
@@ -85,9 +96,10 @@ async function main(areaId) {
       skipped.push({ reason: "missing elevation", osm: [r.ref] });
       continue;
     }
-    for (const profile of profiles) {
+    for (const raw of profiles) {
+      const profile = smoothProfile(raw);
       for (const [dir, prof] of [["fwd", profile], ["rev", reverseProfile(profile)]]) {
-        for (const range of findClimbs(prof)) {
+        for (const range of findClimbs(prof, { minGain: MIN_GAIN_M })) {
           const c = measureClimb(prof, range, ways);
           if (!inBbox(c.mid, box)) { outside++; continue; }
           climbs.push({ rel: r.ref, tags: r.tags, dir, ...c });
@@ -111,7 +123,7 @@ async function main(areaId) {
     elevation_source: ELEVATION_SOURCE,
     areas: { ...(existingFile?.areas ?? {}), [areaId]: entries.map(ordered) },
   };
-  writeFileSync(FILE, JSON.stringify(out, null, 2) + "\n");
+  writeFileSync(FILE, formatFile(out));
 
   log("");
   log(`Climbs found: ${climbs.length} route sections, ${grouped.mergedAway} merged into shared climbs, ${drafted.length} drafted.`);
