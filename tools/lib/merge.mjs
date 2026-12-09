@@ -54,12 +54,23 @@ function findMatch(entry, drafted) {
   return best;
 }
 
+const KNOWN_SOURCES = new Set(["draft", "owner", "rejected"]);
+
+// report.warnings lists entries kept untouched because their `source` is not one
+// the tool knows (a typo such as "Owner" must not let a run refresh or delete them).
 export function mergeClimbs(existing, drafted) {
-  const report = { added: 0, refreshed: 0, removed: 0, keptEdited: 0, keptOwner: 0 };
+  const report = { added: 0, refreshed: 0, removed: 0, keptEdited: 0, keptOwner: 0, warnings: [] };
   const entries = [];
   const consumed = new Set();
 
   for (const entry of existing) {
+    if (!entry || typeof entry !== "object" || !KNOWN_SOURCES.has(entry.source)) {
+      const what = entry && typeof entry === "object" ? `"${entry.id ?? "(no id)"}" has source ${JSON.stringify(entry.source ?? null)}` : `an entry is ${JSON.stringify(entry)}`;
+      report.warnings.push(`${what}, not "draft", "owner" or "rejected"; kept as is.`);
+      if (entry?.match) drafted.filter((d) => sameClimb(entry, d)).forEach((d) => consumed.add(d));
+      entries.push(entry);
+      continue;
+    }
     // An entry without `match` (hand-written) can't be matched to a draft.
     const matches = entry.match ? drafted.filter((d) => sameClimb(entry, d)) : [];
     matches.forEach((d) => consumed.add(d));
@@ -70,7 +81,7 @@ export function mergeClimbs(existing, drafted) {
       entries.push(entry);
     } else if (entry.source === "rejected") {
       entries.push(entry);
-    } else {
+    } else { // "draft"
       const unedited = entry.draft_hash === draftHash(entry);
       if (!unedited || !entry.match) {
         report.keptEdited++;

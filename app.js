@@ -89,6 +89,14 @@ function climbReasonLine(row){
   return "Normally " + VERDICT_LABEL[row.base] + ": " + row.reason + ".";
 }
 
+/* "Zone · 1.2 km · avg 7% · steepest 12%", leaving out whatever is missing */
+function climbMeta(row){
+  return [row.zoneName,
+    row.lengthKm == null ? "" : row.lengthKm + " km",
+    row.avgPct == null ? "" : "avg " + row.avgPct + "%",
+    row.maxPct == null ? "" : "steepest " + row.maxPct + "%"].filter(Boolean).join(" · ");
+}
+
 /* ---------- render ---------- */
 const $ = id => document.getElementById(id);
 function el(tag, attrs, text){ const e = document.createElement(tag); for(const k in attrs||{}) e.setAttribute(k, attrs[k]); if(text!=null) e.textContent = text; return e; }
@@ -173,10 +181,10 @@ function renderClimbs(rows){
   sec.hidden = rows.length === 0;
   rows.forEach(r => {
     const row = el("div",{class:"climb"+(r.greyed ? " greyed" : "")});
-    const head = el("div"), title = el("h3"), a = el("a",{href:r.href, target:"_blank", rel:"noopener"}, r.name);
-    title.append(a);
+    const head = el("div"), title = el("h3");
+    title.append(r.href ? el("a",{href:r.href, target:"_blank", rel:"noopener"}, r.name) : document.createTextNode(r.name));
     if(r.unchecked) title.append(document.createTextNode(" "), el("span",{class:"small muted unchecked"}, "unchecked"));
-    head.append(title, el("p",{class:"small muted"}, [r.zoneName, r.lengthKm + " km", "avg " + r.avgPct + "%", "steepest " + r.maxPct + "%"].join(" · ")));
+    head.append(title, el("p",{class:"small muted"}, climbMeta(r)));
     const reasonLine = climbReasonLine(r);
     if(reasonLine) head.append(el("p",{class:"small"}, reasonLine));
     if(r.note) head.append(el("p",{class:"small muted"}, r.note));
@@ -185,10 +193,15 @@ function renderClimbs(rows){
     box.append(row);
   });
 }
+// A broken climbs.json hides the section; it must never stop the rest of render().
 function paintClimbs(){
-  const ctx = CLIMB_CTX;
-  const entries = ctx && CLIMBS && CLIMBS.areas && CLIMBS.areas[ctx.locId];
-  renderClimbs(climbRows(Array.isArray(entries) ? entries : [], ctx ? ctx.classById : {}, ctx ? ctx.nameById : {}));
+  try{
+    const ctx = CLIMB_CTX;
+    const entries = ctx && CLIMBS && CLIMBS.areas && CLIMBS.areas[ctx.locId];
+    renderClimbs(climbRows(Array.isArray(entries) ? entries : [], ctx ? ctx.classById : {}, ctx ? ctx.nameById : {}));
+  }catch(e){
+    $("climbs-section").hidden = true;
+  }
 }
 
 function chart(w, nowS){

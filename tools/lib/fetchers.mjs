@@ -65,6 +65,46 @@ export async function overpass(query, {
   );
 }
 
+const ELEVATION_RETRY_MS = [5000, 15000]; // so 3 tries per batch
+
+const retryable = (status) => status === 429 || status >= 500;
+
+// One batch, tried up to 3 times on a network error, a timeout, 429 or 5xx.
+// Any other HTTP error, and a JSON answer whose status is not "OK", throw at once.
+async function elevationBatch(batch, { fetchImpl, sleep, timeoutMs }) {
+  const url = `${ELEVATION_URL}?locations=${batch.map(([lat, lon]) => `${lat},${lon}`).join("|")}`;
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt === ELEVATION_RETRY_MS.length;
+    let response;
+    try {
+      response = await fetchImpl(url, {
+        headers: { "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      if (last) throw new Error(`OpenTopoData request failed after ${attempt + 1} tries: ${err.message}`, { cause: err });
+      await sleep(ELEVATION_RETRY_MS[attempt]);
+      continue;
+    }
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    if (!response.ok) {
+      const message = `OpenTopoData HTTP ${response.status}${body?.error ? `: ${body.error}` : ""}`;
+      if (last || !retryable(response.status)) throw new Error(message);
+      await sleep(ELEVATION_RETRY_MS[attempt]);
+      continue;
+    }
+    if (!body || body.status !== "OK" || !Array.isArray(body.results) || body.results.length !== batch.length) {
+      throw new Error(`OpenTopoData error: ${body?.error ?? "unexpected response"}`);
+    }
+    return body.results.map((r) => (typeof r.elevation === "number" ? r.elevation : null));
+  }
+}
+
 // points: [[lat, lon], ...] -> (number|null)[] in the same order. null stays null.
 export async function elevations(points, {
   fetchImpl = fetch,
@@ -74,25 +114,7 @@ export async function elevations(points, {
   const out = [];
   for (let i = 0; i < points.length; i += ELEVATION_BATCH) {
     if (i > 0) await sleep(ELEVATION_GAP_MS);
-    const batch = points.slice(i, i + ELEVATION_BATCH);
-    const url = `${ELEVATION_URL}?locations=${batch.map(([lat, lon]) => `${lat},${lon}`).join("|")}`;
-    const response = await fetchImpl(url, {
-      headers: { "User-Agent": USER_AGENT },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    let body;
-    try {
-      body = await response.json();
-    } catch {
-      body = null;
-    }
-    if (!response.ok) {
-      throw new Error(`OpenTopoData HTTP ${response.status}${body?.error ? `: ${body.error}` : ""}`);
-    }
-    if (!body || body.status !== "OK" || !Array.isArray(body.results) || body.results.length !== batch.length) {
-      throw new Error(`OpenTopoData error: ${body?.error ?? "unexpected response"}`);
-    }
-    for (const r of body.results) out.push(typeof r.elevation === "number" ? r.elevation : null);
+    out.push(...await elevationBatch(points.slice(i, i + ELEVATION_BATCH), { fetchImpl, sleep, timeoutMs }));
   }
   return out;
 }

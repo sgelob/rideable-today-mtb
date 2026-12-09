@@ -130,9 +130,72 @@ test("overpass retries a 200 JSON answer whose remark reports a runtime error", 
   assert.equal(n, 2);
 });
 
-test("elevations passes a timeout signal and fails when the request times out", async () => {
+test("elevations passes a timeout signal and fails when every try times out", async () => {
   await assert.rejects(
     elevations([[45, 7]], { fetchImpl: hangUntilAborted, sleep: async () => {}, timeoutMs: 20 }),
-    (err) => err.name === "TimeoutError",
+    (err) => /after 3 tries/.test(err.message) && err.cause.name === "TimeoutError",
   );
+});
+
+const okFor = (url) => {
+  const n = decodeURIComponent(url.split("locations=")[1]).split("|").length;
+  return res(200, { status: "OK", results: Array.from({ length: n }, () => ({ elevation: 300, location: {} })) });
+};
+
+test("elevations retries a batch after a network error, 429 and 503, waiting 5 s then 15 s", async () => {
+  for (const first of [() => { throw new TypeError("fetch failed"); }, () => res(429, "slow down"), () => res(503, "busy")]) {
+    let n = 0;
+    const waits = [];
+    const fetchImpl = async (url) => (++n === 1 ? first() : okFor(url));
+    const out = await elevations([[45, 7], [45.1, 7]], { fetchImpl, sleep: async (ms) => waits.push(ms) });
+    assert.deepEqual(out, [300, 300]);
+    assert.equal(n, 2);
+    assert.deepEqual(waits, [5000]);
+  }
+  let n = 0;
+  const waits = [];
+  const out = await elevations([[45, 7]], {
+    fetchImpl: async (url) => (++n < 3 ? res(502, "bad gateway") : okFor(url)),
+    sleep: async (ms) => waits.push(ms),
+  });
+  assert.deepEqual(out, [300]);
+  assert.deepEqual(waits, [5000, 15000]);
+});
+
+test("elevations retries a timed-out batch", async () => {
+  let n = 0;
+  const out = await elevations([[45, 7]], {
+    fetchImpl: async (url, opts) => (++n === 1 ? hangUntilAborted(url, opts) : okFor(url)),
+    sleep: async () => {},
+    timeoutMs: 20,
+  });
+  assert.deepEqual(out, [300]);
+  assert.equal(n, 2);
+});
+
+test("elevations gives up after 3 tries of a batch", async () => {
+  let n = 0;
+  const waits = [];
+  await assert.rejects(
+    elevations([[45, 7]], { fetchImpl: async () => { n++; return res(503, "busy"); }, sleep: async (ms) => waits.push(ms) }),
+    /503/,
+  );
+  assert.equal(n, 3);
+  assert.deepEqual(waits, [5000, 15000]);
+  n = 0;
+  await assert.rejects(
+    elevations([[45, 7]], { fetchImpl: async () => { n++; throw new TypeError("fetch failed"); }, sleep: async () => {} }),
+    /after 3 tries: fetch failed/,
+  );
+  assert.equal(n, 3);
+});
+
+test("elevations does not retry a non-OK JSON status or a 400", async () => {
+  for (const answer of [res(200, { status: "INVALID_REQUEST", error: "Too many locations" }), res(400, { error: "bad" })]) {
+    let n = 0;
+    await assert.rejects(
+      elevations([[45, 7]], { fetchImpl: async () => { n++; return answer; }, sleep: async () => {} }),
+    );
+    assert.equal(n, 1);
+  }
 });

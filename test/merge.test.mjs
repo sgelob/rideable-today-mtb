@@ -156,3 +156,32 @@ test("sameClimb is false when either side lacks match", () => {
   assert.equal(sameClimb(bare, gen()), false);
   assert.equal(sameClimb(gen(), bare), false);
 });
+
+test("unknown source is kept untouched, its draft not re-added, and warned about", () => {
+  const typo = draftEntry({ source: "Owner", max100_pct: 25 });
+  const gone = draftEntry({ id: "b-1", source: "checked", match: { osm: ["relation/9"], dir: "fwd", top: [45.2, 7.9] } });
+  const r = mergeClimbs([typo, gone, null], [fresh({ max100_pct: 10 })]);
+  assert.deepEqual(r.entries, [typo, gone, null]);
+  assert.equal(r.report.added, 0);
+  assert.equal(r.report.refreshed, 0);
+  assert.equal(r.report.removed, 0);
+  assert.equal(r.report.warnings.length, 3);
+  assert.match(r.report.warnings[0], /"a-1" has source "Owner"/);
+  assert.match(r.report.warnings[1], /"b-1" has source "checked"/);
+});
+
+test("known sources give no warnings", () => {
+  const r = mergeClimbs([draftEntry(), draftEntry({ id: "o", source: "owner" })], [fresh()]);
+  assert.deepEqual(r.report.warnings, []);
+});
+
+test("an osm list with the named route first still matches its sorted match.osm", () => {
+  const two = { osm: ["relation/1", "relation/2"], dir: "fwd", top: [45.0802, 7.7501] };
+  const old = draftEntry({ osm: ["relation/2", "relation/1"], match: two });
+  const next = fresh({ osm: ["relation/2", "relation/1"], match: { ...two, osm: ["relation/1", "relation/2"] }, max100_pct: 15 });
+  assert.equal(matchKey(old), matchKey(next));
+  const r = mergeClimbs([old], [next]);
+  assert.equal(r.report.refreshed, 1);
+  assert.deepEqual(r.entries[0].osm, ["relation/2", "relation/1"]);
+  assert.equal(r.entries[0].max100_pct, 15);
+});

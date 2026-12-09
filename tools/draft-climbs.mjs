@@ -21,6 +21,7 @@ const KEY_ORDER = [
 const log = (...a) => console.log(...a);
 
 function ordered(entry) {
+  if (!entry || typeof entry !== "object") return entry;
   const out = {};
   for (const k of KEY_ORDER) if (k in entry) out[k] = entry[k];
   for (const k of Object.keys(entry)) if (!(k in out)) out[k] = entry[k];
@@ -128,8 +129,10 @@ async function main(areaId) {
   log("");
   log(`Climbs found: ${climbs.length} route sections, ${grouped.mergedAway} merged into shared climbs, ${drafted.length} drafted.`);
   log(`Merge: ${report.added} added, ${report.refreshed} refreshed, ${report.removed} removed, ` +
-    `${report.keptEdited} edited drafts not refreshed, ${report.keptOwner} owner entries kept.`);
-  const edited = entries.filter((e) => e.source === "draft" && (!e.match || e.draft_hash !== draftHash(e)));
+    `${report.keptEdited} edited drafts not refreshed, ${report.keptOwner} owner entries kept` +
+    (report.warnings.length ? `, ${report.warnings.length} with an unknown source kept.` : "."));
+  for (const w of report.warnings) log(`  warning: ${w}`);
+  const edited = entries.filter((e) => e?.source === "draft" && (!e.match || e.draft_hash !== draftHash(e)));
   for (const e of edited) log(`  edited draft, not refreshed: ${e.id}`);
   const counts = new Map();
   for (const s of skipped) counts.set(s.reason, (counts.get(s.reason) ?? 0) + (s.count ?? 1));

@@ -239,3 +239,70 @@ test("groupClimbs skips a climb whose routes have neither name nor ref", () => {
   assert.deepEqual(out.drafted, []);
   assert.deepEqual(out.skipped, [{ reason: "unnamed route", osm: ["relation/5"] }]);
 });
+
+// Tags as they are on the real Turin relations.
+const GTC = { name: "Grande Traversata della Collina Tratto 5", ref: "GTC", network: "lwn", route: "hiking" };
+const AV = { name: "Anello Verde", ref: "AV", network: "lwn", route: "hiking", roundtrip: "yes" };
+const PBM = { name: "Percorso Bruno Marasso", ref: "PBM", network: "lwn", route: "hiking", roundtrip: "yes" };
+const T016 = { ref: "016", network: "lwn", route: "hiking" };
+const T003A = { ref: "003A", network: "lwn", route: "hiking" };
+const CDB = { name: "Cammino Don Bosco Tappa 1", ref: "CDB 1", network: "rwn", route: "hiking" };
+const SDP = { name: "Sentiero dei Pianeti", ref: "SdP", network: "lwn", route: "hiking", roundtrip: "no" };
+
+test("routeRank on real-shaped tags: digit refs first, letter refs and stages last", () => {
+  assert.equal(routeRank(T016), 0);
+  assert.equal(routeRank(T003A), 0);
+  assert.equal(routeRank({ ref: "065", name: "L'Antica Strada della Pulchra Rada", network: "lwn" }), 0);
+  assert.equal(routeRank(AV), 1);
+  assert.equal(routeRank(PBM), 1);
+  assert.equal(routeRank({ name: "Il sentiero di Valle San Pietro", network: "lwn", roundtrip: "no" }), 2);
+  assert.equal(routeRank(GTC), 3);
+  assert.equal(routeRank(CDB), 3);
+  assert.equal(routeRank(SDP), 3);
+});
+
+test("groupClimbs names a shared climb after the numbered trail, not GTC, AV or PBM", () => {
+  for (const other of [GTC, AV, PBM]) {
+    const out = groupClimbs([
+      climbOn("relation/12571685", other, "fwd"),
+      climbOn("relation/332138", T016, "rev"),
+    ], zones);
+    assert.equal(out.drafted.length, 1);
+    assert.equal(out.drafted[0].name, "Trail 016", `against ${other.name}`);
+  }
+  const out = groupClimbs([climbOn("relation/1", GTC, "fwd"), climbOn("relation/2", AV, "fwd")], zones);
+  assert.equal(out.drafted[0].name, "Anello Verde (AV)");
+});
+
+test("groupClimbs puts the named route's relation first in osm and keeps match.osm sorted", () => {
+  const out = groupClimbs([
+    climbOn("relation/10", GTC, "fwd"),
+    climbOn("relation/9", AV, "fwd"),
+    climbOn("relation/30", T016, "fwd"),
+  ], zones);
+  const d = out.drafted[0];
+  assert.equal(d.name, "Trail 016");
+  assert.deepEqual(d.osm, ["relation/30", "relation/10", "relation/9"]);
+  assert.deepEqual(d.match.osm, ["relation/10", "relation/30", "relation/9"]);
+});
+
+test("groupClimbs takes the steepest max100 and highest uphill scale of the group", () => {
+  const out = groupClimbs([
+    climbOn("relation/1", T016, "fwd", 0, { max100_pct: 14.2, uphill_scale: null, length_m: 900 }),
+    climbOn("relation/2", GTC, "fwd", 0, { max100_pct: 19.7, uphill_scale: 3, length_m: 1200 }),
+    climbOn("relation/3", AV, "fwd", 0, { max100_pct: 16, uphill_scale: 2 }),
+  ], zones);
+  const d = out.drafted[0];
+  assert.equal(d.name, "Trail 016");
+  assert.equal(d.max100_pct, 19.7);
+  assert.equal(d.uphill_scale, 3);
+  assert.equal(d.length_m, 900);
+});
+
+test("groupClimbs keeps uphill_scale null when no member has one", () => {
+  const out = groupClimbs([
+    climbOn("relation/1", T016, "fwd", 0, { uphill_scale: null }),
+    climbOn("relation/2", GTC, "fwd", 0, { uphill_scale: null }),
+  ], zones);
+  assert.equal(out.drafted[0].uphill_scale, null);
+});

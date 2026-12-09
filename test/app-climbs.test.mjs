@@ -7,7 +7,7 @@ import {createRequire} from "node:module";
 const full = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const src = full.slice(0, full.indexOf("/* ---------- render"));
 const {VERDICT_LABEL} = createRequire(import.meta.url)("../climbs-model.js");
-const {loadClimbs, climbReasonLine} = new Function("LOCATIONS", "DEFAULT_LOC", "VERDICT_LABEL", src + "; return {loadClimbs, climbReasonLine};")([{id: "turin", zones: []}], "turin", VERDICT_LABEL);
+const {loadClimbs, climbReasonLine, climbMeta} = new Function("LOCATIONS", "DEFAULT_LOC", "VERDICT_LABEL", src + "; return {loadClimbs, climbReasonLine, climbMeta};")([{id: "turin", zones: []}], "turin", VERDICT_LABEL);
 
 const reply = (status, body) => async () => ({ok: status >= 200 && status < 300, status, json: async () => JSON.parse(body)});
 
@@ -40,4 +40,10 @@ test("climbReasonLine explains a changed verdict", () => {
 
 test("climbReasonLine is null without a reason", () => {
   assert.equal(climbReasonLine({base: "pedalable", verdict: "tough", reason: null}), null);
+});
+
+test("climbMeta leaves out an empty zone name and missing figures", () => {
+  assert.equal(climbMeta({zoneName: "", lengthKm: 1.2, avgPct: 7, maxPct: 12}), "1.2 km · avg 7% · steepest 12%");
+  assert.equal(climbMeta({zoneName: "Sassi", lengthKm: null, avgPct: null, maxPct: 12}), "Sassi · steepest 12%");
+  assert.equal(climbMeta({zoneName: "Sassi", lengthKm: 0.4, avgPct: 0, maxPct: 9}), "Sassi · 0.4 km · avg 0% · steepest 9%");
 });

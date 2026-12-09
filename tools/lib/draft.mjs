@@ -59,14 +59,22 @@ export function parseUphillScale(value) {
   return Number(value.trim());
 }
 
-const LONG_DISTANCE = /^(iwn|nwn|rwn|icn|ncn|rcn|imtb|nmtb|rmtb)$/;
+const LONG_NETWORK = /^(iwn|nwn|rwn|icn|ncn|rcn|imtb|nmtb|rmtb)$/;
+const LONG_NAME = /traversata|cammino|tappa|tratto/i;
 const LOOP_NAME = /^(anello|giro|loop|circuito)\b/i;
 
-// Lower is more specific: numbered trail, named loop, other named route, long-distance.
+// Lower is more specific (spec, "Directions and shared climbs"):
+// 0 numbered trail (ref starts with a digit), 1 named loop, 2 other named route,
+// 3 long-distance route (regional or wider network, a stage/traverse name, or a
+// letters-only ref such as GTC). Local networks (lwn, lcn) say nothing here:
+// almost every numbered trail around Turin is lwn.
 export function routeRank(tags = {}) {
-  if (LONG_DISTANCE.test(tags.network ?? "")) return 3;
-  if (tags.ref) return 0;
-  if (tags.roundtrip === "yes" || LOOP_NAME.test(tags.name ?? "")) return 1;
+  const ref = tags.ref?.trim() ?? "";
+  const name = tags.name ?? "";
+  if (/^\d/.test(ref)) return 0;
+  if (LONG_NETWORK.test(tags.network ?? "") || LONG_NAME.test(name)) return 3;
+  if (tags.roundtrip === "yes" || LOOP_NAME.test(name)) return 1;
+  if (ref && !/\d/.test(ref)) return 3;
   return 2;
 }
 
@@ -105,7 +113,7 @@ export function baseId(tags, dir) {
 // Gives each drafted climb a unique id. A drafted climb that matches an existing
 // entry keeps that entry's id through mergeClimbs, so only new ones need care.
 export function assignIds(drafted, existing) {
-  const taken = new Set(existing.map((e) => e.id));
+  const taken = new Set(existing.map((e) => e?.id));
   return drafted.map((d) => {
     const old = existing.find((e) => sameClimb(e, d));
     if (old) return { ...d, id: old.id };
@@ -236,6 +244,8 @@ function shared(a, b) {
 }
 
 const relId = (ref) => Number(ref.split("/")[1]);
+// routeRank decides first, so a numbered trail always wins. Within a rank a route
+// with both name and ref is preferred, then the lower relation id, so the choice is stable.
 const preference = (a, b) =>
   routeRank(a.tags) - routeRank(b.tags) ||
   Number(!(a.tags.name && a.tags.ref)) - Number(!(b.tags.name && b.tags.ref)) ||
@@ -265,14 +275,19 @@ export function groupClimbs(climbs, zones) {
   const skipped = [];
   let mergedAway = 0;
   for (const members of groups.values()) {
-    const osm = [...new Set(members.map((m) => m.rel))].sort();
+    const rels = [...new Set(members.map((m) => m.rel))].sort();
     const named = members.filter((m) => climbName(m.tags)).sort(preference);
     if (!named.length) {
-      skipped.push({ reason: "unnamed route", osm });
+      skipped.push({ reason: "unnamed route", osm: rels });
       continue;
     }
     mergedAway += members.length - 1;
     const rep = named[0];
+    // The page links osm[0], so the route the climb is named after comes first.
+    const osm = [rep.rel, ...rels.filter((r) => r !== rep.rel)];
+    // Members of a group climb the same way, so the steepest figures of any of
+    // them hold for the shared climb (when unsure, rate harder).
+    const scales = members.map((m) => m.uphill_scale).filter((u) => u !== null && u !== undefined);
     drafted.push({
       id: baseId(rep.tags, rep.dir),
       name: climbName(rep.tags),
@@ -280,13 +295,13 @@ export function groupClimbs(climbs, zones) {
       length_m: rep.length_m,
       gain_m: rep.gain_m,
       avg_pct: rep.avg_pct,
-      max100_pct: rep.max100_pct,
-      uphill_scale: rep.uphill_scale,
+      max100_pct: Math.max(...members.map((m) => m.max100_pct)),
+      uphill_scale: scales.length ? Math.max(...scales) : null,
       osm,
       source: "draft",
       draft_hash: "",
       note: "",
-      match: { osm, dir: rep.dir, top: rep.top },
+      match: { osm: rels, dir: rep.dir, top: rep.top },
     });
   }
   return { drafted, skipped, mergedAway };

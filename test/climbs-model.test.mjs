@@ -79,3 +79,27 @@ test("climbRows drops rejected and sorts by verdict then maxPct", () => {
   ], {z: "go"}, {z: "Zed"});
   assert.deepEqual(rows.map(r => r.id), ["ped0", "ped", "tough1", "tough2", "push"]);
 });
+
+test("climbRows skips non-object entries and links only when osm is there", () => {
+  const rows = climbRows([
+    null, "junk", 7,
+    entry("no-osm", 12, {osm: undefined}),
+    entry("empty-osm", 13, {osm: []}),
+    entry("ok", 14),
+  ], {z: "go"}, {z: "Zed"});
+  assert.deepEqual(rows.map(r => r.id), ["no-osm", "empty-osm", "ok"]);
+  assert.equal(rows[0].href, null);
+  assert.equal(rows[0].name, "no-osm");
+  assert.equal(rows[1].href, null);
+  assert.equal(rows[2].href, "https://www.openstreetmap.org/relation/1");
+});
+
+test("climbRows tolerates missing figures without NaN and rates a missing max100 as push", () => {
+  const [r] = climbRows([{id: "bare", name: "Bare", zone: "z", source: "owner"}], {z: "go"}, {z: "Zed"});
+  assert.equal(r.lengthKm, null);
+  assert.equal(r.avgPct, null);
+  assert.equal(r.maxPct, null);
+  assert.equal(r.verdict, "push");
+  assert.equal(baseVerdict({max100_pct: null}), "push");
+  assert.equal(baseVerdict({max100_pct: "x"}), "push");
+});
