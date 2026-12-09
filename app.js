@@ -83,6 +83,12 @@ async function loadClimbs(fetchImpl = fetch){
   }catch(e){ return null; }
 }
 
+/* the "Normally X: reason." line, only when today's verdict differs from the base one */
+function climbReasonLine(row){
+  if(!row.reason || row.verdict === row.base) return null;
+  return "Normally " + VERDICT_LABEL[row.base] + ": " + row.reason + ".";
+}
+
 /* ---------- render ---------- */
 const $ = id => document.getElementById(id);
 function el(tag, attrs, text){ const e = document.createElement(tag); for(const k in attrs||{}) e.setAttribute(k, attrs[k]); if(text!=null) e.textContent = text; return e; }
@@ -171,9 +177,8 @@ function renderClimbs(rows){
     title.append(a);
     if(r.unchecked) title.append(document.createTextNode(" "), el("span",{class:"small muted unchecked"}, "unchecked"));
     head.append(title, el("p",{class:"small muted"}, [r.zoneName, r.lengthKm + " km", "avg " + r.avgPct + "%", "steepest " + r.maxPct + "%"].join(" · ")));
-    if(r.reason){
-      head.append(el("p",{class:"small"}, "Normally " + VERDICT_LABEL[r.base] + ": " + r.reason + "."));
-    }
+    const reasonLine = climbReasonLine(r);
+    if(reasonLine) head.append(el("p",{class:"small"}, reasonLine));
     if(r.note) head.append(el("p",{class:"small muted"}, r.note));
     const pill = el("span",{class:"pill","data-v":r.greyed ? "grey" : r.verdict}, VERDICT_LABEL[r.verdict] + (r.verdict !== r.base ? " today" : ""));
     row.append(head, pill);
