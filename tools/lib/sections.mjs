@@ -112,18 +112,20 @@ function eleAt(profile, from, to, d) {
   return profile[to].ele;
 }
 
-// Steepest 100 m horizontal window within [start, end], as rise/run * 100.
-// Windows begin or end on a sample, the other end is interpolated. A climb
-// shorter than 100 m is measured over its whole length.
-export function steepest100(profile, start, end) {
+// Steepest 100 m horizontal window within [start, end], as rise/run * 100,
+// with the window's start and end distances. Windows begin or end on a sample,
+// the other end is interpolated. A climb shorter than 100 m is measured over
+// its whole length.
+export function steepestWindow(profile, start, end) {
   const d0 = profile[start].d;
   const d1 = profile[end].d;
   const run = d1 - d0;
-  if (run <= 0) return 0;
-  if (run <= 100) return ((profile[end].ele - profile[start].ele) / run) * 100;
-  let best = -Infinity;
+  if (run <= 0) return { pct: 0, from: d0, to: d1 };
+  if (run <= 100) return { pct: ((profile[end].ele - profile[start].ele) / run) * 100, from: d0, to: d1 };
+  let best = { pct: -Infinity, from: d0, to: d0 + 100 };
   const take = (ds, de) => {
-    best = Math.max(best, ((eleAt(profile, start, end, de) - eleAt(profile, start, end, ds)) / 100) * 100);
+    const pct = ((eleAt(profile, start, end, de) - eleAt(profile, start, end, ds)) / 100) * 100;
+    if (pct > best.pct) best = { pct, from: ds, to: de };
   };
   for (let i = start; i <= end; i++) {
     const d = profile[i].d;
@@ -131,6 +133,10 @@ export function steepest100(profile, start, end) {
     if (d - 100 >= d0 - 1e-9) take(d - 100, d);
   }
   return best;
+}
+
+export function steepest100(profile, start, end) {
+  return steepestWindow(profile, start, end).pct;
 }
 
 function distToSegment(p, a, b) {

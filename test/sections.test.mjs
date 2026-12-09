@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  haversine, chainRoute, resample, findClimbs, steepest100, overlapRatio,
+  haversine, chainRoute, resample, findClimbs, steepest100, steepestWindow, overlapRatio,
 } from "../tools/lib/sections.mjs";
 
 const M_PER_DEG_LAT = 111195; // metres per degree of latitude (sphere, R = 6371 km)
@@ -89,6 +89,24 @@ test("steepest100: interpolates when spacing does not divide 100 m", () => {
   const p = Array.from({ length: 20 }, (_, i) => ({ d: i * 30, ele: i * 30 * 0.1 }));
   const pct = steepest100(p, 0, p.length - 1);
   assert.ok(Math.abs(pct - 10) <= 0.5, String(pct));
+});
+
+test("steepestWindow: reports where the steepest 100 m lies", () => {
+  const eles = [];
+  let e = 0;
+  for (let d = 0; d <= 1000; d += 25) {
+    eles.push(e);
+    e += 25 * (d >= 500 && d < 600 ? 0.2 : 0);
+  }
+  const p = prof(eles);
+  const w = steepestWindow(p, 0, p.length - 1);
+  assert.deepEqual(w, { pct: 20, from: 500, to: 600 });
+  assert.equal(steepest100(p, 0, p.length - 1), w.pct);
+});
+
+test("steepestWindow: a climb under 100 m is one window over its length", () => {
+  const p = prof([0, 5, 10]);
+  assert.deepEqual(steepestWindow(p, 0, 2), { pct: 20, from: 0, to: 50 });
 });
 
 test("overlapRatio: identical line is 1, parallel line 100 m away is 0", () => {
