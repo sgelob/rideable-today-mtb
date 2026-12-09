@@ -31,6 +31,7 @@ export function matchKey(entry) {
 // Grid rounding can split two nearby points across a cell edge, so matching
 // accepts the same osm set and direction with tops in the same or an adjacent cell.
 export function sameClimb(a, b) {
+  if (!a?.match || !b?.match) return false;
   const x = parts(a);
   const y = parts(b);
   return x.osm === y.osm && x.dir === y.dir &&
@@ -59,9 +60,10 @@ export function mergeClimbs(existing, drafted) {
   const consumed = new Set();
 
   for (const entry of existing) {
-    const matches = drafted.filter((d) => sameClimb(entry, d));
+    // An entry without `match` (hand-written) can't be matched to a draft.
+    const matches = entry.match ? drafted.filter((d) => sameClimb(entry, d)) : [];
     matches.forEach((d) => consumed.add(d));
-    const match = findMatch(entry, drafted);
+    const match = entry.match ? findMatch(entry, drafted) : null;
 
     if (entry.source === "owner") {
       report.keptOwner++;
@@ -70,7 +72,7 @@ export function mergeClimbs(existing, drafted) {
       entries.push(entry);
     } else {
       const unedited = entry.draft_hash === draftHash(entry);
-      if (!unedited) {
+      if (!unedited || !entry.match) {
         report.keptEdited++;
         entries.push(entry);
       } else if (match) {

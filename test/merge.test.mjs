@@ -133,3 +133,26 @@ test("far-apart tops do not match", () => {
   const b = gen({ match: { osm: ["relation/1"], dir: "fwd", top: [45.0902, 7.7501] } });
   assert.ok(!sameClimb(a, b));
 });
+
+test("owner and rejected entries without match are kept and do not throw", () => {
+  const { match, ...bare } = draftEntry({ source: "owner" });
+  const { match: _m, ...bareRej } = draftEntry({ id: "r", source: "rejected" });
+  const r = mergeClimbs([bare, bareRej], [fresh()]);
+  assert.deepEqual(r.entries.slice(0, 2), [bare, bareRej]);
+  assert.equal(r.report.keptOwner, 1);
+  assert.equal(r.report.added, 1);
+});
+
+test("draft entry without match is kept and counted as edited", () => {
+  const { match, ...bare } = draftEntry();
+  const r = mergeClimbs([bare], []);
+  assert.deepEqual(r.entries, [bare]);
+  assert.equal(r.report.keptEdited, 1);
+  assert.equal(r.report.removed, 0);
+});
+
+test("sameClimb is false when either side lacks match", () => {
+  const { match, ...bare } = gen();
+  assert.equal(sameClimb(bare, gen()), false);
+  assert.equal(sameClimb(gen(), bare), false);
+});
