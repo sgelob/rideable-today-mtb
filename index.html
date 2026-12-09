@@ -5,23 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Rideable today?</title>
-<meta name="claude:search" content="Rideable today is a mud index for mountain bike trails on the Turin hills (Superga, Pino, Maddalena, Moncalieri). It reads recent rain, drying and frost from Open-Meteo and scores five trail zones from dry to stay off, with a 72-hour outlook and a 14-day rain chart. A trail conditions checker for riders.">
+<meta name="claude:search" content="Rideable today is a mud index for mountain bike trails on the Turin hills (Superga, Pino, Maddalena, Moncalieri) and other Piedmont riding areas: Langhe and Roero, Monferrato, Serra d'Ivrea, lower Val di Susa, Oasi Zegna, Mottarone, Via Lattea, Limone Piemonte and Domobianca. It reads recent rain, drying and frost from Open-Meteo and scores five trail zones from dry to stay off, with a 72-hour outlook and a 14-day rain chart. A trail conditions checker for riders.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* Layout idea: one narrow column. Verdict first, then one row per zone, then the rain that explains it. */
 :root{
   --bg:#f1f3ef; --surface:#fbfcfa; --ink:#18211c; --muted:#5d6a62; --line:#d5dbd3; --accent:#2c5a46;
-  --go:#2f8f5b; --care:#c79212; --mud:#b5601e; --off:#b23a32; --ice:#3b7ea6; --rain:#4a86b8;
+  --go:#2f8f5b; --care:#c79212; --mud:#b5601e; --off:#b23a32; --ice:#3b7ea6; --rain:#4a86b8; --snow:#8a9aa8;
   --display:"Bricolage Grotesque","Arial Narrow",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
   --bg:#121815; --surface:#1a221e; --ink:#e7ece7; --muted:#9aa79f; --line:#2d3832; --accent:#7fc3a2;
-  --go:#4fb97d; --care:#e0b040; --mud:#d98444; --off:#e0655c; --ice:#6fb2d8; --rain:#6ea6d6}}
+  --go:#4fb97d; --care:#e0b040; --mud:#d98444; --off:#e0655c; --ice:#6fb2d8; --rain:#6ea6d6; --snow:#b4c2cd}}
 :root[data-theme="dark"]{color-scheme:dark;
   --bg:#121815; --surface:#1a221e; --ink:#e7ece7; --muted:#9aa79f; --line:#2d3832; --accent:#7fc3a2;
-  --go:#4fb97d; --care:#e0b040; --mud:#d98444; --off:#e0655c; --ice:#6fb2d8; --rain:#6ea6d6}
+  --go:#4fb97d; --care:#e0b040; --mud:#d98444; --off:#e0655c; --ice:#6fb2d8; --rain:#6ea6d6; --snow:#b4c2cd}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body);font-variant-numeric:tabular-nums}
@@ -41,9 +41,13 @@ p{margin:0}
 .verdict h1{font-size:clamp(34px,8vw,56px);font-weight:800}
 .verdict[data-c="go"]{border-left-color:var(--go)} .verdict[data-c="care"]{border-left-color:var(--care)}
 .verdict[data-c="mud"]{border-left-color:var(--mud)} .verdict[data-c="off"]{border-left-color:var(--off)}
-.verdict[data-c="ice"]{border-left-color:var(--ice)}
+.verdict[data-c="ice"]{border-left-color:var(--ice)} .verdict[data-c="snow"]{border-left-color:var(--snow)}
 .facts{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px}
 .facts b{font-weight:600}
+.picker{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:-14px}
+.picker label{font-weight:600;font-size:14px}
+.picker select{font:500 15px var(--body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 10px;max-width:100%}
+.picker #where{flex-basis:100%}
 .notice{border:1px dashed var(--care);border-radius:6px;padding:10px 14px;font-size:14px;background:var(--surface)}
 .notice[hidden]{display:none}
 
@@ -53,17 +57,17 @@ p{margin:0}
 .zone h3{margin:0;font:600 17px/1.2 var(--body)}
 .pill{justify-self:end;align-self:start;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;color:#fff;white-space:nowrap}
 .pill[data-c="go"]{background:var(--go)} .pill[data-c="care"]{background:var(--care);color:#1b1600}
-.pill[data-c="mud"]{background:var(--mud)} .pill[data-c="off"]{background:var(--off)} .pill[data-c="ice"]{background:var(--ice)}
+.pill[data-c="mud"]{background:var(--mud)} .pill[data-c="off"]{background:var(--off)} .pill[data-c="ice"]{background:var(--ice)} .pill[data-c="snow"]{background:var(--snow);color:#141a1f}
 .meter{grid-column:1/-1;display:flex;align-items:center;gap:10px}
 .track{flex:1;height:10px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}
 .fill{position:absolute;inset:0 auto 0 0;border-radius:5px}
 .fill[data-c="go"]{background:var(--go)} .fill[data-c="care"]{background:var(--care)}
-.fill[data-c="mud"]{background:var(--mud)} .fill[data-c="off"]{background:var(--off)} .fill[data-c="ice"]{background:var(--ice)}
+.fill[data-c="mud"]{background:var(--mud)} .fill[data-c="off"]{background:var(--off)} .fill[data-c="ice"]{background:var(--ice)} .fill[data-c="snow"]{background:var(--snow)}
 .num{width:3.2ch;text-align:right;font-weight:600}
 .strip{grid-column:1/-1;display:grid;grid-template-columns:repeat(24,1fr);gap:2px}
 .strip i{height:14px;border-radius:2px;background:var(--line)}
 .strip i[data-c="go"]{background:var(--go)} .strip i[data-c="care"]{background:var(--care)}
-.strip i[data-c="mud"]{background:var(--mud)} .strip i[data-c="off"]{background:var(--off)} .strip i[data-c="ice"]{background:var(--ice)}
+.strip i[data-c="mud"]{background:var(--mud)} .strip i[data-c="off"]{background:var(--off)} .strip i[data-c="ice"]{background:var(--ice)} .strip i[data-c="snow"]{background:var(--snow)}
 .strip i.night{opacity:.45}
 .days{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);font-size:12px;color:var(--muted)}
 .zone .when{grid-column:1/-1;font-size:14px}
@@ -88,8 +92,14 @@ a{color:var(--accent)}
 <body>
 <main>
   <div class="top">
-    <span class="brand">TURIN HILLS · MTB TRAIL CONDITIONS</span>
+    <span class="brand" id="brand">TURIN HILLS · MTB TRAIL CONDITIONS</span>
     <span class="small muted" id="updated">Loading weather…</span>
+  </div>
+
+  <div class="picker">
+    <label for="loc">Where are you riding?</label>
+    <select id="loc"></select>
+    <span class="small muted" id="where"></span>
   </div>
 
   <div class="notice" id="notice" hidden></div>
@@ -111,12 +121,13 @@ a{color:var(--accent)}
       <span><i style="background:var(--mud)"></i>Muddy, skip it</span>
       <span><i style="background:var(--off)"></i>Stay off</span>
       <span><i style="background:var(--ice)"></i>Frozen firm</span>
+      <span><i style="background:var(--snow)"></i>Snow cover</span>
     </div>
   </section>
 
   <section>
     <h2>Rain behind the numbers</h2>
-    <p class="small muted" style="margin:4px 0 12px">Daily rainfall in mm on the hills: last 14 days, then the forecast.</p>
+    <p class="small muted" style="margin:4px 0 12px">Daily rainfall in mm at this spot: last 14 days, then the forecast.</p>
     <div class="chart" id="chart"></div>
   </section>
 
@@ -128,6 +139,8 @@ a{color:var(--accent)}
       <li>Air at or below −1 °C for 8 hours counts as frozen ground: firm and rideable. A thaw after a frosty night adds 12 points, because the top layer turns greasy.</li>
       <li>The drying speeds and slope aspects are first guesses, not measurements. Nobody has calibrated them against real rides yet.</li>
       <li>Rain comes from a weather model grid, not from a rain gauge on the hill. A local shower can be missed.</li>
+      <li>Outside Turin Hills, each area has only two or three broad zones set from soil type and exposure. Treat them as rougher guesses than the Turin zones.</li>
+      <li>Snow deeper than 3 cm in the weather model marks a zone as snow covered. The model snow depth is coarse in the mountains.</li>
     </ul>
   </details>
 
@@ -138,17 +151,80 @@ a{color:var(--accent)}
 
 <script>
 "use strict";
-/* ---------- zones (aspects and drying speeds are assumptions) ---------- */
-const ZONES = [
-  {id:"north", name:"Superga north side", trails:"San Mauro, trail 29, Bob", pt:0, half:110, ke:0.4, note:"north-facing, shaded"},
-  {id:"sassi", name:"Superga from Sassi", trails:"trails 26, 28, 600", pt:0, half:85, ke:0.6, note:"west-facing woods"},
-  {id:"ridge", name:"Pino and Eremo ridge", trails:"trails 31, 32", pt:1, half:60, ke:0.8, note:"ridge line, drains well"},
-  {id:"madd", name:"Maddalena towards Turin", trails:"trails 10, 12, 14, 16", pt:1, half:90, ke:0.6, note:"north-west woods"},
-  {id:"south", name:"Moncalieri and Pecetto side", trails:"south slopes", pt:1, half:55, ke:1.0, note:"south-facing, sunny"}
+/* ---------- locations and zones (aspects and drying speeds are assumptions) ----------
+   pt = index into the location's points; half = hours for half the water to drain; ke = how much evaporation reaches the soil.
+   Turin Hills is the default. The other areas use rougher guesses: soil type and exposure only. */
+const LOCATIONS = [
+  {id:"turin", group:"Hills", name:"Turin Hills", sub:"Superga, Pino, Maddalena, Moncalieri",
+    points:[{lat:45.081,lon:7.767,elev:550},{lat:45.036,lon:7.722,elev:450}],
+    zones:[
+      {name:"Superga north side", trails:"San Mauro, trail 29, Bob", pt:0, half:110, ke:0.4, note:"north-facing, shaded"},
+      {name:"Superga from Sassi", trails:"trails 26, 28, 600", pt:0, half:85, ke:0.6, note:"west-facing woods"},
+      {name:"Pino and Eremo ridge", trails:"trails 31, 32", pt:1, half:60, ke:0.8, note:"ridge line, drains well"},
+      {name:"Maddalena towards Turin", trails:"trails 10, 12, 14, 16", pt:1, half:90, ke:0.6, note:"north-west woods"},
+      {name:"Moncalieri and Pecetto side", trails:"south slopes", pt:1, half:55, ke:1.0, note:"south-facing, sunny"}
+    ]},
+  {id:"langhe", group:"Hills", name:"Langhe and Roero", sub:"Alba, La Morra, Canale",
+    points:[{lat:44.800,lon:7.990,elev:300},{lat:44.630,lon:7.950,elev:450}],
+    zones:[
+      {name:"Roero rocche", trails:"sandy gullies around Canale and Montà", pt:0, half:40, ke:1.0, note:"sandy soil, drains fast"},
+      {name:"Langhe vineyard tracks", trails:"ridges around La Morra and Barolo", pt:1, half:90, ke:0.9, note:"clay-marl, sticky when wet"},
+      {name:"Langhe woods", trails:"hazel and oak woods on north slopes", pt:1, half:120, ke:0.4, note:"north-facing clay, shaded"}
+    ]},
+  {id:"monferrato", group:"Hills", name:"Monferrato", sub:"Asti and Casale hills",
+    points:[{lat:45.030,lon:8.300,elev:250}],
+    zones:[
+      {name:"Vineyard ridges", trails:"farm roads on the ridge tops", pt:0, half:70, ke:1.0, note:"open clay, sun and wind"},
+      {name:"Wooded valleys", trails:"singletrack in the side valleys", pt:0, half:120, ke:0.4, note:"shaded clay, slow to dry"}
+    ]},
+  {id:"ivrea", group:"Hills", name:"Serra d'Ivrea", sub:"Ivrea, Canavese lakes",
+    points:[{lat:45.500,lon:7.960,elev:550},{lat:45.480,lon:7.890,elev:300}],
+    zones:[
+      {name:"Serra ridge", trails:"moraine crest", pt:0, half:40, ke:0.8, note:"glacial gravel, drains well"},
+      {name:"Five lakes woods", trails:"around the lakes of Ivrea", pt:1, half:70, ke:0.5, note:"rocky woods, damp hollows"}
+    ]},
+  {id:"susa", group:"Prealps", name:"Lower Val di Susa", sub:"Musinè, Avigliana",
+    points:[{lat:45.120,lon:7.450,elev:600},{lat:45.075,lon:7.390,elev:400}],
+    zones:[
+      {name:"Musinè south face", trails:"rocky trails above Caselette", pt:0, half:35, ke:1.0, note:"south-facing rock, dries fast"},
+      {name:"Avigliana lakes and woods", trails:"Monte Pirchiriano side", pt:1, half:80, ke:0.5, note:"mixed woods, some clay"}
+    ]},
+  {id:"biella", group:"Prealps", name:"Oasi Zegna", sub:"Bielmonte, Trivero",
+    points:[{lat:45.665,lon:8.090,elev:1500},{lat:45.660,lon:8.170,elev:800}],
+    zones:[
+      {name:"Bielmonte high trails", trails:"above the Panoramica Zegna", pt:0, half:60, ke:0.7, note:"open slopes, snow in winter"},
+      {name:"Trivero woods", trails:"beech woods down to the valley", pt:1, half:90, ke:0.4, note:"shaded, leaf litter"}
+    ]},
+  {id:"mottarone", group:"Prealps", name:"Mottarone and Lake Orta", sub:"Stresa, Orta San Giulio",
+    points:[{lat:45.880,lon:8.455,elev:1400},{lat:45.800,lon:8.400,elev:400}],
+    zones:[
+      {name:"Mottarone summit trails", trails:"towards Stresa and Armeno", pt:0, half:60, ke:0.7, note:"open meadows, snow in winter"},
+      {name:"Lake Orta woods", trails:"chestnut woods above Orta", pt:1, half:80, ke:0.5, note:"granite sand under leaves"}
+    ]},
+  {id:"vialattea", group:"Alps", name:"Via Lattea", sub:"Sauze d'Oulx, Sestriere, Bardonecchia",
+    points:[{lat:45.027,lon:6.859,elev:1500},{lat:44.958,lon:6.879,elev:2035},{lat:45.078,lon:6.704,elev:1312}],
+    zones:[
+      {name:"Sauze d'Oulx forest", trails:"bike park and larch woods", pt:0, half:50, ke:0.6, note:"larch forest, stony"},
+      {name:"Sestriere high trails", trails:"above the tree line", pt:1, half:45, ke:0.9, note:"alpine, snow Nov to May"},
+      {name:"Bardonecchia", trails:"bike park and valley trails", pt:2, half:55, ke:0.6, note:"mixed woods"}
+    ]},
+  {id:"limone", group:"Alps", name:"Limone Piemonte", sub:"Valle Vermenagna, Cuneo",
+    points:[{lat:44.200,lon:7.575,elev:1100}],
+    zones:[
+      {name:"Limone bike park", trails:"lift-served trails", pt:0, half:55, ke:0.6, note:"open slopes, snow in winter"},
+      {name:"Vermenagna woods", trails:"valley singletrack", pt:0, half:80, ke:0.4, note:"shaded woods"}
+    ]},
+  {id:"ossola", group:"Alps", name:"Domobianca and Ossola", sub:"Domodossola",
+    points:[{lat:46.105,lon:8.275,elev:1100}],
+    zones:[
+      {name:"Domobianca bike park", trails:"lift-served trails above Domodossola", pt:0, half:50, ke:0.6, note:"stony forest, snow in winter"},
+      {name:"Ossola valley woods", trails:"chestnut woods on the valley side", pt:0, half:75, ke:0.5, note:"granite sand"}
+    ]}
 ];
-const POINTS = [{lat:45.081,lon:7.767},{lat:45.036,lon:7.722}];
+const DEFAULT_LOC = "turin";
 const CAP = 30, TZ = "Europe/Rome";
-const LABEL = {go:"Go", care:"Soft in places", mud:"Muddy, skip it", off:"Stay off", ice:"Frozen firm"};
+const LABEL = {go:"Go", care:"Soft in places", mud:"Muddy, skip it", off:"Stay off", ice:"Frozen firm", snow:"Snow cover"};
+let LOC = LOCATIONS[0], ZONES = LOC.zones;
 
 /* ---------- model: pure functions ---------- */
 function cls(idx){ return idx < 30 ? "go" : idx < 55 ? "care" : idx < 75 ? "mud" : "off"; }
@@ -167,8 +243,8 @@ function simulate(zone, w){
     let idx = 100 * W / CAP;
     const thaw = !frozen && minT(w.temp, i, 12) <= -1 && t != null && t >= 1.5 && idx > 25;
     if(thaw) idx = Math.min(100, idx + 12);
-    const wetRain = rain >= 0.5;
-    out[i] = {idx, frozen, thaw, c: (frozen && !wetRain) ? "ice" : cls(idx)};
+    const wetRain = rain >= 0.5, snow = (w.snow[i] || 0) > 0.03; /* snow depth in metres */
+    out[i] = {idx, frozen, thaw, snow, c: snow ? "snow" : (frozen && !wetRain) ? "ice" : cls(idx)};
   }
   return out;
 }
@@ -190,9 +266,10 @@ function whenText(s, nowS){
 }
 
 /* ---------- data ---------- */
-async function load(){
-  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + POINTS.map(p=>p.lat).join(",") +
-    "&longitude=" + POINTS.map(p=>p.lon).join(",") +
+async function load(points){
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + points.map(p=>p.lat).join(",") +
+    "&longitude=" + points.map(p=>p.lon).join(",") +
+    "&elevation=" + points.map(p=>p.elev).join(",") +
     "&hourly=precipitation,et0_fao_evapotranspiration,temperature_2m,snow_depth" +
     "&past_days=14&forecast_days=4&timeformat=unixtime&timezone=Europe%2FRome";
   const ctl = new AbortController(); const timer = setTimeout(()=>ctl.abort(), 10000);
@@ -231,21 +308,23 @@ function render(series, isExample){
   const now = sims.map(s => s[iNow]);
 
   /* verdict */
-  const rank = {ice:0, go:0, care:1, mud:2, off:3};
+  const rank = {ice:0, go:0, care:1, mud:2, off:3, snow:3};
   const okCount = now.filter(x => rank[x.c] === 0).length, softCount = now.filter(x => x.c==="care").length;
-  let best = 0; now.forEach((x,i)=>{ if(x.idx < now[best].idx) best = i; });
+  const snowCount = now.filter(x => x.c==="snow").length;
+  let best = -1; now.forEach((x,i)=>{ if(x.c !== "snow" && (best < 0 || x.idx < now[best].idx)) best = i; });
   const worstC = now.reduce((a,x)=> rank[x.c] > rank[a] ? x.c : a, "go");
   const rainNext = w0.rain.slice(iNow, iNow+6).reduce((a,b)=>a+(b||0),0);
-  const snow = (w0.snow[iNow]||0) > 0.03;
   let answer, c;
-  if(snow){ answer = "Snow on the trails"; c = "care"; }
+  if(snowCount === ZONES.length){ answer = "Snow on the trails"; c = "ice"; }
   else if(okCount === ZONES.length){ answer = now.every(x=>x.c==="ice") ? "Yes, frozen firm" : "Yes, go ride"; c = now.every(x=>x.c==="ice") ? "ice" : "go"; }
   else if(okCount > 0){ answer = "Yes, in " + okCount + " of " + ZONES.length + " zones"; c = "care"; }
   else if(softCount > 0){ answer = "Only just"; c = "care"; }
-  else if(worstC === "off" && now.every(x=>x.c==="off")){ answer = "No. Stay off"; c = "off"; }
+  else if(now.every(x=>x.c==="off"||x.c==="snow")){ answer = "No. Stay off"; c = "off"; }
   else { answer = "No, too muddy"; c = "mud"; }
   $("verdict").dataset.c = c; $("answer").textContent = answer;
-  $("why").textContent = "Driest right now: " + ZONES[best].name + " (" + ZONES[best].trails + "), mud index " + Math.round(now[best].idx) + "."
+  $("why").textContent = (best < 0 ? "Every zone is under snow."
+    : "Driest right now: " + ZONES[best].name + " (" + ZONES[best].trails + "), mud index " + Math.round(now[best].idx) + "."
+      + (snowCount ? " " + snowCount + " of " + ZONES.length + " " + (snowCount === 1 ? "zone is" : "zones are") + " under snow." : ""))
     + (rainNext >= 1 ? " About " + rainNext.toFixed(1) + " mm of rain is due in the next 6 hours." : "");
 
   const rain3 = w0.rain.slice(Math.max(0,iNow-71), iNow+1).reduce((a,b)=>a+(b||0),0);
@@ -271,7 +350,8 @@ function render(series, isExample){
     meter.append(track, el("span",{class:"num"}, String(Math.round(cur.idx)))); row.append(meter);
     const h = hoursToGo(sim, iNow);
     let when;
-    if(cur.c === "ice") when = "Frozen ground. Ride before it thaws" + (cur.idx > 50 ? "; there is mud underneath." : ".");
+    if(cur.c === "snow") when = "Snow on the ground. Mud index is for when it melts.";
+    else if(cur.c === "ice") when = "Frozen ground. Ride before it thaws" + (cur.idx > 50 ? "; there is mud underneath." : ".");
     else if(cur.thaw) when = "Thawing after frost: the top layer is greasy.";
     else if(h === 0) when = "Dry enough now.";
     else if(h == null) when = "Not expected to dry within the 3-day forecast.";
@@ -309,14 +389,54 @@ function chart(w, nowS){
   const box = $("chart"); box.textContent = ""; box.append(svg);
 }
 
-(async function(){
-  try{ render(await load(), false); }
-  catch(e){
+/* ---------- location selector ---------- */
+const STORE_KEY = "rideable.location";
+function findLoc(id){ return LOCATIONS.find(l => l.id === id); }
+function initialLoc(){
+  const fromHash = new URLSearchParams(location.hash.slice(1)).get("loc");
+  let saved = null; try{ saved = localStorage.getItem(STORE_KEY); }catch(e){}
+  return findLoc(fromHash) || findLoc(saved) || findLoc(DEFAULT_LOC);
+}
+function buildPicker(){
+  const sel = $("loc");
+  for(const g of [...new Set(LOCATIONS.map(l => l.group))]){
+    const og = el("optgroup",{label:g});
+    LOCATIONS.filter(l => l.group === g).forEach(l => og.append(el("option",{value:l.id}, l.name)));
+    sel.append(og);
+  }
+  sel.addEventListener("change", () => show(findLoc(sel.value)));
+  window.addEventListener("hashchange", () => { const l = initialLoc(); if(l !== LOC) show(l); });
+}
+
+let reqId = 0;
+async function show(loc){
+  LOC = loc; ZONES = loc.zones;
+  $("loc").value = loc.id;
+  $("brand").textContent = loc.name.toUpperCase() + " · MTB TRAIL CONDITIONS";
+  $("where").textContent = loc.sub;
+  document.title = "Rideable today? " + loc.name;
+  try{ localStorage.setItem(STORE_KEY, loc.id); }catch(e){}
+  const hash = loc.id === DEFAULT_LOC ? "" : "#loc=" + loc.id;
+  /* some origins (data:, sandboxed previews) refuse URL changes; the selector still works without it */
+  try{ if(location.hash !== hash) history.replaceState(null, "", location.pathname + location.search + hash); }catch(e){}
+  $("updated").textContent = "Loading weather…"; $("answer").textContent = "Checking the ground…";
+  $("verdict").dataset.c = ""; $("why").textContent = ""; $("facts").textContent = "";
+  $("zones").textContent = ""; $("chart").textContent = "";
+  const my = ++reqId;
+  try{
+    const data = await load(loc.points);
+    if(my !== reqId) return;
+    $("notice").hidden = true; render(data, false);
+  }catch(e){
+    if(my !== reqId) return;
     const n = $("notice"); n.hidden = false;
     n.textContent = "The weather service could not be reached from here, so the numbers below are an example week, not today's conditions. Open this file in a normal browser tab for live data.";
     render(example(), true);
   }
-})();
+}
+
+buildPicker();
+show(initialLoc());
 </script>
 </body>
 </html>
