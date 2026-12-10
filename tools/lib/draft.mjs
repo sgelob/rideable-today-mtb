@@ -4,7 +4,7 @@ import { haversine, steepestWindow, overlapRatio } from "./sections.mjs";
 import { sameClimb } from "./merge.mjs";
 
 export const BBOX_PAD_DEG = 0.06;
-export const DEM_FACTOR = 1.15;
+export const DEM_FACTOR = 0.8; // calibrated on the owner's GPS rides, see spec "Calibration"
 export const SHORT_WAY_M = 300;
 export const SHARED_OVERLAP = 0.7;
 

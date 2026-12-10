@@ -109,11 +109,17 @@ Zone anchors: each zone in `app.js` gets an optional `anchor: {lat, lon}` (its m
 
 ### Steepest stretch and grid smoothing
 
-The verdict uses `max100_pct`, the steepest 100 m. Because coarse elevation smooths walls, the script adds a safety margin: `max100_pct = max(DEM steepest 100 m × 1.15, numeric incline)`. The `incline` term counts only numeric `incline` tags on ways of 300 m or less along that stretch; "up", "down" and long-way averages are ignored. *(Decided after the builder check, so a tag can only make a climb harder, never easier.)* The 1.15 factor is a first guess, to be tuned against reference climbs (see "Calibration"). The owner can always override `max100_pct` and set `source: "owner"`.
+The verdict uses `max100_pct`, the steepest 100 m. The elevation profile is smoothed over 3 samples (75 m), then scaled by a calibrated factor: `max100_pct = max(DEM steepest 100 m × 0.8, numeric incline)`. The `incline` term counts only numeric `incline` tags on ways of 300 m or less along that stretch; "up", "down" and long-way averages are ignored. *(Decided after the builder check, so a tag can only make a climb harder, never easier.)* The owner can always override `max100_pct` and set `source: "owner"`.
 
 ### Calibration
 
-No reference climbs for now (owner's decision). The 1.15 factor stays as an untested first guess. The page's notes say gradients are estimates. The owner corrects individual climbs by overriding `max100_pct` and setting `source: "owner"`. If trusted figures turn up later, they become a test fixture and the factor gets tuned then.
+The first draft used a 1.15 safety margin, on the guess that coarse elevation smooths walls. On the first Turin run that put 47 of 74 climbs at 25% or steeper, so almost everything read "Push or motor".
+
+The owner's own rides were then used as reference: 61 non-motor rides (trail, XC, gravel) from the GPX traces on sgelob.github.io that cross the Turin Hills. On 158 uphill stretches (31 routes) where the GPS trace and the DEM agree on height gained within ±25%, the GPS steepest 100 m was 0.63× the DEM's at the median (p75 0.68, p90 0.80). Gains agree, so the DEM error is local spikes on steep ground, not a wrong overall height.
+
+The GPS elevation is itself heavily smoothed (no stretch above 17%), so it understates walls. The factor is therefore set at the p90 ratio, 0.8, not the median: on 90% of the stretches the result is at least as hard as the GPS says, in keeping with "when unsure, rate harder". With 0.8 the 74 Turin climbs split 16 Pedalable, 23 Tough and 35 Push or motor on dry ground; some climbs move down a level because of their `mtb:scale:uphill` tag.
+
+The traces have no timestamps, so they show which climbs the owner got up, not whether all of it was pedalled. They are not used to mark climbs as checked. The owner still corrects individual climbs by overriding `max100_pct` and setting `source: "owner"`.
 
 ### Base verdict (dry ground)
 

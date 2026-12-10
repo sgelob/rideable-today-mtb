@@ -120,13 +120,13 @@ test("travelSign follows the node order of the way", () => {
 // 1 km at a steady 10% (2.5 m per 25 m sample), on one long way with no tags.
 const steady = () => profileOf(Array.from({ length: 41 }, (_, i) => i * 2.5));
 
-test("measureClimb: length, gain, avg and max100 with the 1.15 margin", () => {
+test("measureClimb: length, gain, avg and max100 with the 0.8 factor", () => {
   const ways = new Map([[1, { tags: {}, nodes: wayNodes(0, 40) }]]);
   const c = measureClimb(steady(), { start: 0, end: 40 }, ways);
   assert.equal(c.length_m, 1000);
   assert.equal(c.gain_m, 100);
   assert.equal(c.avg_pct, 10);
-  assert.equal(c.max100_pct, 11.5);
+  assert.equal(c.max100_pct, 8);
   assert.equal(c.uphill_scale, null);
   assert.deepEqual(c.top, [Math.round(north(40).lat * 1e5) / 1e5, 7.7]);
 });
@@ -167,17 +167,17 @@ test("measureClimb: an incline tagged against the travel direction counts negate
     [1, { tags: {}, nodes: wayNodes(0, 40) }],
     [2, { tags: { incline: "30%" }, nodes: wayNodes(20, 16) }], // says 30% down our way
   ]);
-  assert.equal(measureClimb(withWall(), { start: 0, end: 40 }, flipped).max100_pct, 23);
+  assert.equal(measureClimb(withWall(), { start: 0, end: 40 }, flipped).max100_pct, 16);
 });
 
 test("measureClimb: incline on a way over 300 m, or 'up', is ignored", () => {
   const long = new Map([[1, { tags: { incline: "40%" }, nodes: wayNodes(0, 40) }]]);
-  assert.equal(measureClimb(steady(), { start: 0, end: 40 }, long).max100_pct, 11.5);
+  assert.equal(measureClimb(steady(), { start: 0, end: 40 }, long).max100_pct, 8);
   const up = new Map([
     [1, { tags: {}, nodes: wayNodes(0, 40) }],
     [2, { tags: { incline: "up" }, nodes: wayNodes(16, 20) }],
   ]);
-  assert.equal(measureClimb(withWall(), { start: 0, end: 40 }, up).max100_pct, 23);
+  assert.equal(measureClimb(withWall(), { start: 0, end: 40 }, up).max100_pct, 16);
 });
 
 test("measureClimb: an incline outside the steepest window is ignored", () => {
@@ -186,7 +186,7 @@ test("measureClimb: an incline outside the steepest window is ignored", () => {
     [1, { tags: {}, nodes: wayNodes(0, 40) }],
     [2, { tags: { incline: "30%" }, nodes: wayNodes(1, 4) }],
   ]);
-  assert.equal(measureClimb(p, { start: 0, end: 40 }, ways).max100_pct, 23);
+  assert.equal(measureClimb(p, { start: 0, end: 40 }, ways).max100_pct, 16);
 });
 
 const climbOn = (rel, tags, dir, offsetLon = 0, extra = {}) => {
