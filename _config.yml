@@ -1,5 +1,6 @@
 # GitHub Pages builds this repo with Jekyll. Keep the offline drafting tool
-# and the tests in the repo, but off the published site.
+# the tests and the design docs in the repo, but off the published site.
 exclude:
   - tools/
   - test/
+  - docs/
