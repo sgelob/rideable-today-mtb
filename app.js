@@ -97,6 +97,13 @@ function climbMeta(row){
     row.maxPct == null ? "" : "steepest " + row.maxPct + "%"].filter(Boolean).join(" · ");
 }
 
+/* the list folds after 15 rows until the reader asks for all of them */
+const CLIMB_FOLD = 15;
+function climbFold(total, open){
+  if(open || total <= CLIMB_FOLD) return {shown: total, more: null};
+  return {shown: CLIMB_FOLD, more: "Show all " + total + " climbs"};
+}
+
 /* ---------- render ---------- */
 const $ = id => document.getElementById(id);
 function el(tag, attrs, text){ const e = document.createElement(tag); for(const k in attrs||{}) e.setAttribute(k, attrs[k]); if(text!=null) e.textContent = text; return e; }
@@ -174,13 +181,17 @@ function render(series, isExample){
 }
 
 /* ---------- climbs ---------- */
-let CLIMBS = null, CLIMB_CTX = null;
+let CLIMBS = null, CLIMB_CTX = null, CLIMBS_OPEN = false;
 function renderClimbs(rows){
-  const sec = $("climbs-section"), box = $("climbs");
+  const sec = $("climbs-section"), box = $("climbs"), more = $("climbs-more");
   box.textContent = "";
   sec.hidden = rows.length === 0;
-  rows.forEach(r => {
+  const fold = climbFold(rows.length, CLIMBS_OPEN);
+  more.hidden = !fold.more;
+  more.textContent = fold.more || "";
+  rows.forEach((r, i) => {
     const row = el("div",{class:"climb"+(r.greyed ? " greyed" : "")});
+    if(i >= fold.shown) row.hidden = true;
     const head = el("div"), title = el("h3");
     title.append(r.href ? el("a",{href:r.href, target:"_blank", rel:"noopener"}, r.name) : document.createTextNode(r.name));
     if(r.unchecked) title.append(document.createTextNode(" "), el("span",{class:"small muted unchecked"}, "unchecked"));
@@ -256,7 +267,7 @@ async function show(loc){
   $("updated").textContent = "Loading weather…"; $("answer").textContent = "Checking the ground…";
   $("verdict").dataset.c = ""; $("why").textContent = ""; $("facts").textContent = "";
   $("zones").textContent = ""; $("chart").textContent = "";
-  CLIMB_CTX = null; paintClimbs(); /* drop the previous area's rows until this area's weather is in */
+  CLIMB_CTX = null; CLIMBS_OPEN = false; paintClimbs(); /* drop the previous area's rows until this area's weather is in; a new area starts folded */
   const my = ++reqId;
   try{
     const data = await load(loc.points);
@@ -273,3 +284,11 @@ async function show(loc){
 buildPicker();
 show(initialLoc());
 loadClimbs().then(d => { CLIMBS = d; paintClimbs(); });
+$("climbs-more").addEventListener("click", () => {
+  CLIMBS_OPEN = true;
+  paintClimbs();
+  /* keep keyboard focus in the list: the first row that was folded */
+  const first = $("climbs").children[CLIMB_FOLD];
+  const link = first && first.querySelector("a");
+  if(link) link.focus();
+});

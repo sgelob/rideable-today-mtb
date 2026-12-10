@@ -7,7 +7,7 @@ import {createRequire} from "node:module";
 const full = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const src = full.slice(0, full.indexOf("/* ---------- render"));
 const {VERDICT_LABEL} = createRequire(import.meta.url)("../climbs-model.js");
-const {loadClimbs, climbReasonLine, climbMeta} = new Function("LOCATIONS", "DEFAULT_LOC", "VERDICT_LABEL", src + "; return {loadClimbs, climbReasonLine, climbMeta};")([{id: "turin", zones: []}], "turin", VERDICT_LABEL);
+const {loadClimbs, climbReasonLine, climbMeta, climbFold} = new Function("LOCATIONS", "DEFAULT_LOC", "VERDICT_LABEL", src + "; return {loadClimbs, climbReasonLine, climbMeta, climbFold};")([{id: "turin", zones: []}], "turin", VERDICT_LABEL);
 
 const reply = (status, body) => async () => ({ok: status >= 200 && status < 300, status, json: async () => JSON.parse(body)});
 
@@ -46,4 +46,18 @@ test("climbMeta leaves out an empty zone name and missing figures", () => {
   assert.equal(climbMeta({zoneName: "", lengthKm: 1.2, avgPct: 7, maxPct: 12}), "1.2 km · avg 7% · steepest 12%");
   assert.equal(climbMeta({zoneName: "Sassi", lengthKm: null, avgPct: null, maxPct: 12}), "Sassi · steepest 12%");
   assert.equal(climbMeta({zoneName: "Sassi", lengthKm: 0.4, avgPct: 0, maxPct: 9}), "Sassi · 0.4 km · avg 0% · steepest 9%");
+});
+
+test("climbFold shows everything up to 15 rows, with no button", () => {
+  assert.deepEqual(climbFold(0, false), {shown: 0, more: null});
+  assert.deepEqual(climbFold(15, false), {shown: 15, more: null});
+});
+
+test("climbFold folds after 15 rows and labels the button with the total", () => {
+  assert.deepEqual(climbFold(16, false), {shown: 15, more: "Show all 16 climbs"});
+  assert.deepEqual(climbFold(74, false), {shown: 15, more: "Show all 74 climbs"});
+});
+
+test("climbFold shows every row once opened", () => {
+  assert.deepEqual(climbFold(74, true), {shown: 74, more: null});
 });
